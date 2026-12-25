@@ -1,10 +1,12 @@
-# Product knowledge assistant
+# RAG assistant
 
-Search five bundled product documents from a Streamlit interface. A rule-based router handles arithmetic and glossary requests locally. Product questions, including model numbers like RTX 4070, use retrieval and T5.
+“How much memory does the RTX 4070 have?” used to send `4070` to the calculator. That's why there's a [test for model numbers](test_routing.py).
 
-## Quick start
+The app searches five [product documents](documents/) and shows the passages it used below each answer. MiniLM embeds the question, FAISS finds the three closest passages and T5 generates a short answer. A passage can get cut off, so check the source when you need an exact spec.
 
-Use Python 3.11. Model weights download on first use.
+## Run it locally
+
+Use Python 3.11. The first run downloads the models.
 
 ```bash
 git clone https://github.com/Nishant2102/RAG-Based-Assistant-Platform.git
@@ -17,16 +19,8 @@ python build_vectorstore.py
 streamlit run app.py
 ```
 
-## How it works
+After changing a text file in `documents/`, rerun `python build_vectorstore.py` and restart Streamlit.
 
-- The indexer splits UTF-8 files under documents/ into overlapping passages. MiniLM produces normalized embeddings for a FAISS inner-product index.
-- Document queries retrieve up to three passages. A T5 question-answering model generates a short answer. Check the displayed passages before relying on it. Some context may be truncated.
-- The calculator accepts short arithmetic expressions. The offline glossary covers seven technical terms. Both tools and their tests can run without downloading model weights.
+## Other queries
 
-| Example | Expected behavior |
-| --- | --- |
-| How much memory does the RTX 4070 have? | Retrieve product documentation |
-| Define GPU | Show the glossary definition |
-| Calculate 2 * (5 - 3) | Return 4 |
-
-Run `python build_vectorstore.py` again after editing documents and restart Streamlit. Keep generated index files local. The tests cover routing and tool logic, not answer quality.
+Try `define GPU` for the small offline glossary or `calculate 2 * (5 - 3)` for arithmetic. These two tools work without loading the language model. The unit tests check which tool gets picked and what the local tools return. They don't measure T5's answer quality.
