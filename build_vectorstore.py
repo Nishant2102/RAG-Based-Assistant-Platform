@@ -1,31 +1,32 @@
-import os
-import pickle
-from langchain.docstore.document import Document
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain.vectorstores import FAISS
-from langchain.embeddings import HuggingFaceEmbeddings
+"""Create a local FAISS index and keep the source of each passage."""
+from pathlib import Path
+import json
 
-def load_documents_from_folder(folder_path):
-    docs = []
-    for filename in os.listdir(folder_path):
-        if filename.endswith(".txt"):
-            with open(os.path.join(folder_path, filename), "r", encoding="utf-8") as file:
-                text = file.read()
-                docs.append(Document(page_content=text, metadata={"source": filename}))
-    return docs
+import faiss
+from sentence_transformers import SentenceTransformer
 
-folder_path = "documents"
-documents = load_documents_from_folder(folder_path)
+ROOT = Path(__file__).resolve().parent
+ENCODER = "sentence-transformers/all-MiniLM-L6-v2"
 
-splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=100)
-chunks = splitter.split_documents(documents)
 
-embedding_model = "sentence-transformers/all-MiniLM-L6-v2"
-embeddings = HuggingFaceEmbeddings(model_name=embedding_model)
-vectorstore = FAISS.from_documents(chunks, embeddings)
+def build(encoder):
+    chunks = []
+    for path in sorted((ROOT / "documents").glob("*.txt")):
+        words = path.read_text(encoding="utf-8").split()
+        for i in range(0, len(words), 65):
+            chunks.append({"source": path.name, "text": " ".join(words[i:i+80])})
+            if i + 80 >= len(words):
+                break
+    if not chunks:
+        raise ValueError("Add UTF-8 text files to documents/ first.")
+    vectors = encoder.encode([c["text"] for c in chunks], normalize_embeddings=True)
+    index = faiss.IndexFlatIP(vectors.shape[1])
+    index.add(vectors)
+    (ROOT / "chunks.json").write_text(json.dumps(chunks), encoding="utf-8")
+    faiss.write_index(index, str(ROOT / "documents.faiss"))
+    return index, chunks
 
-# Save to disk
-with open("vectorstore.pkl", "wb") as f:
-    pickle.dump(vectorstore, f)
 
-print("✅ Vectorstore saved to 'vectorstore.pkl'")
+if __name__ == "__main__":
+    _, chunks = build(SentenceTransformer(ENCODER))
+    print(f"Indexed {len(chunks)} passages.")

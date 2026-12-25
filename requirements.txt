@@ -1,6 +1,6 @@
-streamlit
-langchain
-langchain-community
-sentence-transformers
+streamlit>=1.35,<2
+sentence-transformers>=3.4,<4
+transformers>=4.48,<4.52
+torch>=2.6,<3
 sentencepiece
-faiss-cpu
+faiss-cpu>=1.9,<2

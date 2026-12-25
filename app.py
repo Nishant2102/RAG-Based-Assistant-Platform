@@ -1,47 +1,23 @@
 import streamlit as st
-from rag_model import route_query, use_calculator, define_term, answer_with_qa_pipeline, number_with_theory, retriever
+from routing import define_term, route_query, use_calculator
 
-
-st.set_page_config(page_title="RAG Multi-Agent Assistant")
-st.title("🤗 RAG-Powered Multi-Agent Q&A Assistant")
-
-query = st.text_input("Ask me anything...")
-
+st.set_page_config(page_title="Product knowledge assistant")
+st.title("Product knowledge assistant")
+st.caption("Try “How much memory does the RTX 4070 have?”, “define GPU” or “6 * (8 + 2)”.")
+query = st.text_input("Question", max_chars=300).strip()
 if query:
-    decision = route_query(query)
-    
-    st.markdown("## 🔍 Tool/Agent Selection")
-    st.markdown(f"**Selected Branch:** `{decision}`")
-
-    if decision == "calculator":
-        answer = use_calculator(query)
-        st.markdown("## 📄 Retrieved Context")
-        st.write("_N/A (calculation tool used)_")
-        st.markdown("## 🧠 Final Answer")
-        st.write(answer)
-
-    elif decision == "dictionary":
-        answer = define_term(query)
-        st.markdown("## 📄 Retrieved Context")
-        st.write("_N/A (dictionary tool used)_")
-        st.markdown("## 🧠 Final Answer")
-        st.write(answer)
-
-    elif decision == "number_theory":
-        answer, retrieved_docs = number_with_theory(query, retriever)
-        st.markdown("## 📄 Retrieved Context")
-        for i, doc in enumerate(retrieved_docs):
-            st.markdown(f"**Snippet {i+1}** from `{doc.metadata['source']}`:")
-            st.code(doc.page_content[:300] + "...")
-        st.markdown("## 🧠 Final Answer")
-        st.write(answer)
-
-
+    route = route_query(query)
+    if route == "calculator":
+        st.write(use_calculator(query))
+    elif route == "dictionary":
+        st.write(define_term(query))
     else:
-        answer, retrieved_docs = answer_with_qa_pipeline(query, retriever)
-        st.markdown("## 📄 Retrieved Context")
-        for i, doc in enumerate(retrieved_docs):
-            st.markdown(f"**Snippet {i+1}** from `{doc.metadata['source']}`:")
-            st.code(doc.page_content[:300] + "...")
-        st.markdown("## 🧠 Final Answer")
-        st.write(answer)
+        from rag_model import answer
+        st.caption("Product number lookup" if route == "number_theory" else "Document search")
+        with st.spinner("Searching the product documents…"):
+            result, docs = answer(query)
+        st.write(result)
+        st.subheader("Check the supporting passages")
+        for doc in docs:
+            st.markdown("**" + doc["source"] + "**")
+            st.text(doc["text"])
